@@ -1,0 +1,16 @@
+# Build output
+target/
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Secrets and logs
+.env
+*.log
+
+# Private study notes and assignment PDFs
+VIVA.md
+*.pdf
