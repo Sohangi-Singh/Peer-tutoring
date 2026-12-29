@@ -1,8 +1,8 @@
 # Peer Tutoring Exchange
 
-Spring Boot Lab 02: a REST API for tutor profiles and the tutoring offers they own.
+Spring Boot Lab 03: a REST API for tutor profiles and the tutoring offers they own, with validated requests, paginated collections and one consistent error format.
 
-Java 17, Spring Boot 4.1.2, Spring Data JPA, PostgreSQL, Maven wrapper.
+Java 17, Spring Boot 4.1.2, Spring Data JPA, Jakarta Bean Validation, PostgreSQL, Maven wrapper.
 
 ## Setup
 
@@ -20,7 +20,13 @@ Start the app:
 ./mvnw spring-boot:run
 ```
 
-The API runs at `http://localhost:8080`. Hibernate creates the tables on the first start.
+The API runs at `http://localhost:8080`. Hibernate creates the tables on the first start. A database from Lab 02 works without changes.
+
+Run the automated tests (no database needed):
+
+```bash
+./mvnw test
+```
 
 ### Database settings
 
@@ -41,28 +47,79 @@ DB_USERNAME=postgres DB_PASSWORD=your_password ./mvnw spring-boot:run
 | Method | Path | Purpose | Success |
 |---|---|---|---|
 | POST | `/api/profiles` | Create a profile | 201 |
-| GET | `/api/profiles` | List profiles | 200 |
+| GET | `/api/profiles` | List profiles (paged) | 200 |
 | GET | `/api/profiles/{id}` | Get one profile | 200 |
 | PUT | `/api/profiles/{id}` | Replace a profile | 200 |
 | PATCH | `/api/profiles/{id}` | Change some fields | 200 |
-| GET | `/api/profiles/search?tag=java` | Find profiles by tag | 200 |
+| GET | `/api/profiles/search?tag=java` | Find profiles by tag (paged) | 200 |
 | POST | `/api/listings` | Create a listing | 201 |
-| GET | `/api/listings` | List listings | 200 |
+| GET | `/api/listings` | List listings (paged) | 200 |
 | GET | `/api/listings/{id}` | Get one listing | 200 |
 | PUT | `/api/listings/{id}` | Replace a listing | 200 |
 | PATCH | `/api/listings/{id}` | Change some fields | 200 |
-| GET | `/api/listings/search?tag=collections` | Find listings by tag | 200 |
-| GET | `/api/listings/by-owner/{ownerId}` | List one tutor's listings | 200 |
+| GET | `/api/listings/search?tag=collections` | Find listings by tag (paged) | 200 |
+| GET | `/api/listings/by-owner/{ownerId}` | List one tutor's listings (paged) | 200 |
 
-Search matches a complete tag and ignores case. Lists and searches with no matches return `[]`.
+Search matches a complete tag and ignores case.
 
-| Error | When |
+## Pagination
+
+The five paged routes accept `page` (default 0, minimum 0) and `size` (default 10, from 1 to 100). Results are sorted by ID.
+
+```bash
+curl "http://localhost:8080/api/profiles/search?tag=java&page=0&size=2"
+```
+
+```json
+{
+  "content": [{"id":1,"name":"Asha Rao","email":"asha@example.test","bio":"Teaches Java to beginners","tags":["java"]}],
+  "page": 0,
+  "size": 2,
+  "totalElements": 1,
+  "totalPages": 1,
+  "first": true,
+  "last": true
+}
+```
+
+A page past the end returns 200 with empty `content` and the correct totals. With no matches, `totalPages` is 0 and `first` and `last` are both true.
+
+## Validation
+
+Text and tags are trimmed first, then checked.
+
+| Data | Rule |
 |---|---|
-| 400 | Invalid or missing input, blank search tag, malformed JSON |
-| 404 | The record or the owner does not exist |
-| 409 | Another tutor already uses the email |
+| Profile `name`, listing `title` | Required, 2 to 100 characters |
+| `email` | Required, valid format, at most 254 characters, unique ignoring case |
+| Profile `bio`, listing `description` | Required, 5 to 1000 characters |
+| `tags` | Required array of 0 to 10 tags, each 1 to 40 characters |
+| `ownerId` | Required, positive whole number |
+| `id` and `ownerId` in the path | Positive whole number |
+| Search `tag` | Required, 1 to 40 characters |
 
-### Examples
+## Errors
+
+Every error has the same shape. `errors` maps field or parameter names to messages, and is `{}` when no single field is to blame.
+
+```json
+{
+  "status": 400,
+  "message": "Validation failed",
+  "path": "/api/profiles",
+  "errors": {"email": "must be a well-formed email address", "tags[1]": "must not be blank"}
+}
+```
+
+| Status | When |
+|---|---|
+| 400 | Broken validation rule, malformed JSON, wrong parameter type, missing parameter |
+| 404 | The profile, listing, owner or path does not exist |
+| 405, 406, 415 | Unsupported method, response type or request content type |
+| 409 | Another tutor already uses the email |
+| 500 | Unexpected error. The response is always `Internal server error`; the cause is only in the server log |
+
+## Examples
 
 Create a profile:
 
@@ -108,41 +165,43 @@ PUT uses the same body as POST.
 
 ## DTO decisions
 
-- Each entity has four records: `CreateRequest`, `ReplaceRequest`, `PatchRequest` and `Response`. Controllers never accept or return entities.
+- Each entity has `CreateRequest`, `ReplaceRequest`, `PatchRequest`, `Response` and `PageResponse`. Controllers never accept or return entities.
 - Requests have no `id`. The database generates it and it never changes.
 - Offers take and return `ownerId` instead of the whole tutor.
-- Create and Replace require every field. Patch fields are optional, but supplied values must be valid.
-- Bio and description allow 2000 characters. Name, email, title and each tag allow 255, which matches their columns.
-- Text and tags are trimmed. Emails are stored in lowercase, so the unique column also blocks the same email in a different case.
-- Validation runs before trimming, so an email sent with spaces around it is rejected with 400.
+- Request DTOs trim their own text, so the length rules apply to the trimmed value.
+- Request tags are a list, so all submitted tags count towards the limit of 10. Exact repeats are stored once.
+- Emails are stored in lowercase, so the unique column also blocks the same email in a different case.
 
 ## PATCH and null
 
-A field that is missing and a field that is `null` both mean "not supplied", so the old value stays. PATCH cannot clear a field, because every field is required. Blank text and an empty tag list return 400.
+| Sent | Result |
+|---|---|
+| Field left out | Old value stays |
+| `{}` | 200, nothing changes |
+| Field is `null` | 400, because every field is required |
+| `"tags": []` | Tags are cleared |
+
+This replaces the Lab 02 behaviour, where an explicit `null` was ignored.
 
 ## Verification results
 
-Tested on 22 December 2026 with Java 17.0.16 and PostgreSQL 16, using curl on a new database.
+Tested on 30 December 2026 with PostgreSQL 16 on a new database.
 
 | Check | Observed |
 |---|---|
-| Asha Rao sample: create both, search both, look up by owner | 201, then 200 with the expected records |
-| All 13 endpoints | 201 for POST, 200 for the rest |
-| Search `JaVa` and `COLLections` | Found the `java` and `collections` records |
-| Tutor tagged both `Java` and `java` | Returned once |
-| Search with no match, and with part of a tag (`jav`) | 200 and `[]` |
-| PATCH only the name | Email, bio and tags unchanged |
-| PATCH with explicit `null` | Those fields unchanged |
-| PUT and PATCH with the tutor's own email | 200 |
-| Invalid input (missing, blank, too long, bad email, empty tags, malformed JSON) | 400 |
+| Postman collection, run twice | 77 requests and 211 assertions, 0 failures each time |
+| Automated tests | 9 tests, 0 failures |
+| Valid create, get, replace and patch on both modules | 201 for POST, 200 for the rest |
+| Invalid POST, PUT and PATCH | 400 with field details, stored data unchanged |
+| Invalid ID, page and size on every route that takes them | 400 naming the parameter |
+| All five paged routes: first, last, empty and out-of-range pages | 200 with correct totals and flags |
+| Search `JaVa` | Found `java` records; a profile tagged `Java` and `java` was returned and counted once |
 | Missing profile, listing or owner | 404 |
 | Duplicate email on POST, PUT and PATCH, including different case | 409, record unchanged |
 | 20 creates at the same moment with one new email | One 201, nineteen 409 |
-| By owner: tutor with listings, tutor without, unknown tutor | 200 with the listing, 200 with `[]`, 404 |
+| Malformed JSON, wrong content type, unsupported method | 400, 415, 405 |
+| Simulated unexpected exception (`unexpectedErrorReturnsSafe500`) | 500 with a safe message, cause only in the log |
 | Stop and restart the app | Profiles and listings identical |
-| Postman collection, run repeatedly | 51 requests and 99 assertions, 0 failures each time |
-
-Known limit: text containing a NUL character (`\u0000`) returns 500, because PostgreSQL cannot store it.
 
 ## Postman
 

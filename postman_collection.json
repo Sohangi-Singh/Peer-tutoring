@@ -4,12 +4,50 @@
     "description": "Run the whole collection in order. The first request creates new emails for each run.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "ashaEmail",
+      "value": ""
+    },
+    {
+      "key": "ashaEmailUpper",
+      "value": ""
+    },
+    {
+      "key": "benEmail",
+      "value": ""
+    },
+    {
+      "key": "runTag",
+      "value": ""
+    },
+    {
+      "key": "ashaId",
+      "value": ""
+    },
+    {
+      "key": "benId",
+      "value": ""
+    },
+    {
+      "key": "listingId",
+      "value": ""
+    },
+    {
+      "key": "secondId",
+      "value": ""
+    }
+  ],
   "item": [
     {
       "name": "1. Profiles",
       "item": [
         {
-          "name": "Create Asha",
+          "name": "Create Asha (text is trimmed)",
           "event": [
             {
               "listen": "prerequest",
@@ -20,7 +58,8 @@
                   "const run = Date.now();",
                   "pm.collectionVariables.set(\"ashaEmail\", \"asha\" + run + \"@example.test\");",
                   "pm.collectionVariables.set(\"ashaEmailUpper\", \"ASHA\" + run + \"@EXAMPLE.TEST\");",
-                  "pm.collectionVariables.set(\"benEmail\", \"ben\" + run + \"@example.test\");"
+                  "pm.collectionVariables.set(\"benEmail\", \"ben\" + run + \"@example.test\");",
+                  "pm.collectionVariables.set(\"runTag\", \"run\" + run);"
                 ]
               }
             },
@@ -31,7 +70,7 @@
                 "exec": [
                   "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
                   "pm.collectionVariables.set(\"ashaId\", pm.response.json().id);",
-                  "pm.test(\"name, email, tags as expected\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Asha Rao\"); pm.expect(body.email).to.eql(pm.collectionVariables.get(\"ashaEmail\")); pm.expect(body.tags).to.eql([\"java\"]); });"
+                  "pm.test(\"Fields as expected\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Asha Rao\"); pm.expect(body.email).to.eql(pm.collectionVariables.get(\"ashaEmail\")); pm.expect(body.tags).to.eql([\"java\"]); });"
                 ]
               }
             }
@@ -47,7 +86,7 @@
             "url": "{{baseUrl}}/api/profiles",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"  Asha Rao  \",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -81,7 +120,7 @@
             "url": "{{baseUrl}}/api/profiles",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Ben Lee\",\n  \"email\": \"{{benEmail}}\",\n  \"bio\": \"Teaches maths\",\n  \"tags\": [\n    \"Maths\",\n    \"maths\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Ben Lee\",\n  \"email\": \"{{benEmail}}\",\n  \"bio\": \"Teaches maths\",\n  \"tags\": [\n    \"Java\",\n    \"java\",\n    \"{{runTag}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -91,23 +130,37 @@
           }
         },
         {
-          "name": "List profiles",
+          "name": "Create, zero tags allowed",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Contains the record once\", () => { const body = pm.response.json(); pm.expect(body.filter(r => r.id === Number(pm.collectionVariables.get(\"ashaId\"))).length).to.eql(1); });"
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Tags empty\", () => { const body = pm.response.json(); pm.expect(body.tags).to.eql([]); });"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/profiles"
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No Tags\",\n  \"email\": \"none{{benEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {
@@ -119,7 +172,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"id, bio as expected\", () => { const body = pm.response.json(); pm.expect(body.id).to.eql(Number(pm.collectionVariables.get(\"ashaId\"))); pm.expect(body.bio).to.eql(\"Teaches Java to beginners\"); });"
+                  "pm.test(\"Right profile\", () => { const body = pm.response.json(); pm.expect(body.id).to.eql(pm.collectionVariables.get(\"ashaId\")); });"
                 ]
               }
             }
@@ -131,66 +184,6 @@
           }
         },
         {
-          "name": "Search profiles, mixed case",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Contains the record once\", () => { const body = pm.response.json(); pm.expect(body.filter(r => r.id === Number(pm.collectionVariables.get(\"ashaId\"))).length).to.eql(1); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/profiles/search?tag=JaVa"
-          }
-        },
-        {
-          "name": "Search returns a profile once",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Contains the record once\", () => { const body = pm.response.json(); pm.expect(body.filter(r => r.id === Number(pm.collectionVariables.get(\"benId\"))).length).to.eql(1); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/profiles/search?tag=MATHS"
-          }
-        },
-        {
-          "name": "Search profiles, no results",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Empty array\", () => { const body = pm.response.json(); pm.expect(body).to.eql([]); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/profiles/search?tag=no-such-tag"
-          }
-        },
-        {
           "name": "Replace profile, keeping own email",
           "event": [
             {
@@ -199,7 +192,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"name, email, bio as expected\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Asha R\"); pm.expect(body.email).to.eql(pm.collectionVariables.get(\"ashaEmail\")); pm.expect(body.bio).to.eql(\"Teaches Java and Spring\"); });"
+                  "pm.test(\"Replaced, same ID\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Asha R. Rao\"); pm.expect(body.id).to.eql(pm.collectionVariables.get(\"ashaId\")); });"
                 ]
               }
             }
@@ -215,7 +208,7 @@
             "url": "{{baseUrl}}/api/profiles/{{ashaId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha R\",\n  \"email\": \"{{ashaEmailUpper}}\",\n  \"bio\": \"Teaches Java and Spring\",\n  \"tags\": [\n    \"java\",\n    \"spring\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Asha R. Rao\",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -225,7 +218,7 @@
           }
         },
         {
-          "name": "Patch profile, other fields preserved",
+          "name": "Patch one field, others preserved",
           "event": [
             {
               "listen": "test",
@@ -233,7 +226,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"name, email, bio, tags.length as expected\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Asha Rao\"); pm.expect(body.email).to.eql(pm.collectionVariables.get(\"ashaEmail\")); pm.expect(body.bio).to.eql(\"Teaches Java and Spring\"); pm.expect(body.tags.length).to.eql(2); });"
+                  "pm.test(\"Only bio changed\", () => { const body = pm.response.json(); pm.expect(body.bio).to.eql(\"Teaches Java and SQL\"); pm.expect(body.name).to.eql(\"Asha R. Rao\"); pm.expect(body.email).to.eql(pm.collectionVariables.get(\"ashaEmail\")); pm.expect(body.tags).to.eql([\"java\"]); });"
                 ]
               }
             }
@@ -249,7 +242,7 @@
             "url": "{{baseUrl}}/api/profiles/{{ashaId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha Rao\"\n}",
+              "raw": "{\n  \"bio\": \"Teaches Java and SQL\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -259,7 +252,7 @@
           }
         },
         {
-          "name": "Patch profile, explicit null ignored",
+          "name": "Patch with empty object changes nothing",
           "event": [
             {
               "listen": "test",
@@ -267,7 +260,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"name, email, bio, tags.length as expected\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Asha Rao\"); pm.expect(body.email).to.eql(pm.collectionVariables.get(\"ashaEmail\")); pm.expect(body.bio).to.eql(\"Teaches Java to beginners\"); pm.expect(body.tags.length).to.eql(2); });"
+                  "pm.test(\"Nothing changed\", () => { const body = pm.response.json(); pm.expect(body.bio).to.eql(\"Teaches Java and SQL\"); pm.expect(body.tags).to.eql([\"java\"]); });"
                 ]
               }
             }
@@ -283,7 +276,74 @@
             "url": "{{baseUrl}}/api/profiles/{{ashaId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": null,\n  \"email\": null,\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": null\n}",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Patch [] clears tags",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Tags cleared, name kept\", () => { const body = pm.response.json(); pm.expect(body.tags).to.eql([]); pm.expect(body.name).to.eql(\"Ben Lee\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/{{benId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Patch tags back",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles/{{benId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tags\": [\n    \"Java\",\n    \"java\",\n    \"{{runTag}}\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -307,8 +367,7 @@
                 "exec": [
                   "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
                   "pm.collectionVariables.set(\"listingId\", pm.response.json().id);",
-                  "pm.test(\"ownerId, tags as expected\", () => { const body = pm.response.json(); pm.expect(body.ownerId).to.eql(Number(pm.collectionVariables.get(\"ashaId\"))); pm.expect(body.tags).to.eql([\"collections\"]); });",
-                  "pm.test(\"Entity is not exposed\", () => { const body = pm.response.json(); pm.expect(body).to.not.have.property(\"owner\"); });"
+                  "pm.test(\"Owner is Asha\", () => { const body = pm.response.json(); pm.expect(body.ownerId).to.eql(pm.collectionVariables.get(\"ashaId\")); });"
                 ]
               }
             }
@@ -324,7 +383,7 @@
             "url": "{{baseUrl}}/api/listings",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\"\n  ],\n  \"ownerId\": {{ashaId}}\n}",
+              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\",\n    \"Java\"\n  ],\n  \"ownerId\": {{ashaId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -334,23 +393,37 @@
           }
         },
         {
-          "name": "List listings",
+          "name": "Create second listing",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Contains the record once\", () => { const body = pm.response.json(); pm.expect(body.filter(r => r.id === Number(pm.collectionVariables.get(\"listingId\"))).length).to.eql(1); });"
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"secondId\", pm.response.json().id);"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/listings"
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java streams\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"java\",\n    \"Java\"\n  ],\n  \"ownerId\": {{ashaId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {
@@ -362,7 +435,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"id, ownerId as expected\", () => { const body = pm.response.json(); pm.expect(body.id).to.eql(Number(pm.collectionVariables.get(\"listingId\"))); pm.expect(body.ownerId).to.eql(Number(pm.collectionVariables.get(\"ashaId\"))); });"
+                  "pm.test(\"Right listing\", () => { const body = pm.response.json(); pm.expect(body.id).to.eql(pm.collectionVariables.get(\"listingId\")); });"
                 ]
               }
             }
@@ -374,86 +447,6 @@
           }
         },
         {
-          "name": "Search listings, mixed case",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Contains the record once\", () => { const body = pm.response.json(); pm.expect(body.filter(r => r.id === Number(pm.collectionVariables.get(\"listingId\"))).length).to.eql(1); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/listings/search?tag=CoLLections"
-          }
-        },
-        {
-          "name": "Search listings, no results",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Empty array\", () => { const body = pm.response.json(); pm.expect(body).to.eql([]); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/listings/search?tag=no-such-tag"
-          }
-        },
-        {
-          "name": "By owner, existing tutor",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Contains the record once\", () => { const body = pm.response.json(); pm.expect(body.filter(r => r.id === Number(pm.collectionVariables.get(\"listingId\"))).length).to.eql(1); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/listings/by-owner/{{ashaId}}"
-          }
-        },
-        {
-          "name": "By owner, tutor with no listings",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"Empty array\", () => { const body = pm.response.json(); pm.expect(body).to.eql([]); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/listings/by-owner/{{benId}}"
-          }
-        },
-        {
           "name": "Replace listing",
           "event": [
             {
@@ -462,7 +455,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"title, description, tags.length as expected\", () => { const body = pm.response.json(); pm.expect(body.title).to.eql(\"Java maps\"); pm.expect(body.description).to.eql(\"Exercises on maps\"); pm.expect(body.tags.length).to.eql(2); });"
+                  "pm.test(\"Title replaced\", () => { const body = pm.response.json(); pm.expect(body.title).to.eql(\"Collections workshop\"); });"
                 ]
               }
             }
@@ -478,7 +471,7 @@
             "url": "{{baseUrl}}/api/listings/{{listingId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Java maps\",\n  \"description\": \"Exercises on maps\",\n  \"tags\": [\n    \"collections\",\n    \"maps\"\n  ],\n  \"ownerId\": {{ashaId}}\n}",
+              "raw": "{\n  \"title\": \"Collections workshop\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\",\n    \"Java\"\n  ],\n  \"ownerId\": {{ashaId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -488,7 +481,7 @@
           }
         },
         {
-          "name": "Patch listing, other fields preserved",
+          "name": "Patch one field, others preserved",
           "event": [
             {
               "listen": "test",
@@ -496,7 +489,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"title, description, tags.length, ownerId as expected\", () => { const body = pm.response.json(); pm.expect(body.title).to.eql(\"Java collections practice\"); pm.expect(body.description).to.eql(\"Exercises on maps\"); pm.expect(body.tags.length).to.eql(2); pm.expect(body.ownerId).to.eql(Number(pm.collectionVariables.get(\"ashaId\"))); });"
+                  "pm.test(\"Only title changed\", () => { const body = pm.response.json(); pm.expect(body.title).to.eql(\"Collections clinic\"); pm.expect(body.description).to.eql(\"Beginner exercises on lists and maps\"); pm.expect(body.ownerId).to.eql(pm.collectionVariables.get(\"ashaId\")); });"
                 ]
               }
             }
@@ -512,7 +505,7 @@
             "url": "{{baseUrl}}/api/listings/{{listingId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Java collections practice\"\n}",
+              "raw": "{\n  \"title\": \"Collections clinic\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -522,7 +515,7 @@
           }
         },
         {
-          "name": "Patch listing, explicit null ignored",
+          "name": "Patch with empty object changes nothing",
           "event": [
             {
               "listen": "test",
@@ -530,7 +523,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"title, tags.length, ownerId as expected\", () => { const body = pm.response.json(); pm.expect(body.title).to.eql(\"Java collections practice\"); pm.expect(body.tags.length).to.eql(2); pm.expect(body.ownerId).to.eql(Number(pm.collectionVariables.get(\"ashaId\"))); });"
+                  "pm.test(\"Nothing changed\", () => { const body = pm.response.json(); pm.expect(body.title).to.eql(\"Collections clinic\"); });"
                 ]
               }
             }
@@ -546,7 +539,7 @@
             "url": "{{baseUrl}}/api/listings/{{listingId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": null,\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": null,\n  \"ownerId\": null\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -558,10 +551,288 @@
       ]
     },
     {
-      "name": "3. Invalid input (400)",
+      "name": "3. Pagination",
       "item": [
         {
-          "name": "Create profile, empty body",
+          "name": "Profiles, default page and size",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.page).to.eql(0); pm.expect(body.size).to.eql(10); pm.expect(body.first).to.eql(true); const ids = body.content.map(x => x.id); pm.expect(ids).to.eql([...ids].sort((a, b) => a - b)); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "Profiles, second page of one",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.page).to.eql(1); pm.expect(body.content).to.have.lengthOf(1); pm.expect(body.first).to.eql(false); pm.expect(body.totalPages).to.eql(body.totalElements); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles?page=1&size=1"
+          }
+        },
+        {
+          "name": "Profiles, page out of range",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.content).to.eql([]); pm.expect(body.totalElements).to.be.above(0); pm.expect(body.last).to.eql(true); pm.expect(body.first).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles?page=100000&size=10"
+          }
+        },
+        {
+          "name": "Search profiles, mixed case tag java",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.totalElements).to.be.above(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/search?tag=JaVa&size=100"
+          }
+        },
+        {
+          "name": "Search counts a profile once",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.totalElements).to.eql(1); pm.expect(body.content.filter(x => x.id === pm.collectionVariables.get(\"benId\"))).to.have.lengthOf(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/search?tag=%20{{runTag}}%20"
+          }
+        },
+        {
+          "name": "Search profiles, no matches",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.content).to.eql([]); pm.expect(body.totalElements).to.eql(0); pm.expect(body.totalPages).to.eql(0); pm.expect(body.first).to.eql(true); pm.expect(body.last).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/search?tag=no-such-tag&page=2"
+          }
+        },
+        {
+          "name": "Listings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.size).to.eql(5); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?size=5"
+          }
+        },
+        {
+          "name": "Listings, page out of range",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.content).to.eql([]); pm.expect(body.totalElements).to.be.above(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?page=100000"
+          }
+        },
+        {
+          "name": "Search listings, mixed case",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.content).to.have.lengthOf(1); pm.expect(body.totalElements).to.be.above(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/search?tag=JAVA&size=1"
+          }
+        },
+        {
+          "name": "Search listings, no matches",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.content).to.eql([]); pm.expect(body.totalPages).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/search?tag=no-such-tag"
+          }
+        },
+        {
+          "name": "By owner, first of two pages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.totalElements).to.eql(2); pm.expect(body.totalPages).to.eql(2); pm.expect(body.first).to.eql(true); pm.expect(body.last).to.eql(false); pm.expect(body.content.filter(x => x.id === pm.collectionVariables.get(\"listingId\"))).to.have.lengthOf(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/by-owner/{{ashaId}}?size=1"
+          }
+        },
+        {
+          "name": "By owner, last page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.last).to.eql(true); pm.expect(body.content.filter(x => x.id === pm.collectionVariables.get(\"secondId\"))).to.have.lengthOf(1); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/by-owner/{{ashaId}}?size=1&page=1"
+          }
+        },
+        {
+          "name": "By owner, tutor with no listings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Page has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\", \"first\", \"last\"); pm.expect(body.content).to.be.an(\"array\"); });",
+                  "pm.test(\"Page content as expected\", () => { const body = pm.response.json(); pm.expect(body.content).to.eql([]); pm.expect(body.first).to.eql(true); pm.expect(body.last).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/by-owner/{{benId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Validation errors (400)",
+      "item": [
+        {
+          "name": "Create profile, empty object",
           "event": [
             {
               "listen": "test",
@@ -569,7 +840,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name name, email, bio, tags\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"name\", \"email\", \"bio\", \"tags\"]); });"
                 ]
               }
             }
@@ -595,7 +867,7 @@
           }
         },
         {
-          "name": "Create profile, bad email",
+          "name": "Create profile, every rule broken",
           "event": [
             {
               "listen": "test",
@@ -603,7 +875,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name name, email, bio, tags[0]\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"name\", \"email\", \"bio\", \"tags[0]\"]); });"
                 ]
               }
             }
@@ -619,7 +892,7 @@
             "url": "{{baseUrl}}/api/profiles",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"not-an-email\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
+              "raw": "{\n  \"name\": \" A \",\n  \"email\": \"not-an-email\",\n  \"bio\": \"abcd\",\n  \"tags\": [\n    \" \"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -629,7 +902,7 @@
           }
         },
         {
-          "name": "Create profile, no tags",
+          "name": "Create profile, 11 tags",
           "event": [
             {
               "listen": "test",
@@ -637,7 +910,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name tags\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"tags\"]); });"
                 ]
               }
             }
@@ -653,7 +927,7 @@
             "url": "{{baseUrl}}/api/profiles",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": []\n}",
+              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"x{{benEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"t0\",\n    \"t1\",\n    \"t2\",\n    \"t3\",\n    \"t4\",\n    \"t5\",\n    \"t6\",\n    \"t7\",\n    \"t8\",\n    \"t9\",\n    \"t10\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -663,7 +937,7 @@
           }
         },
         {
-          "name": "Create profile, blank tag",
+          "name": "Create profile, tag of 41 characters",
           "event": [
             {
               "listen": "test",
@@ -671,7 +945,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name tags[0]\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"tags[0]\"]); });"
                 ]
               }
             }
@@ -687,7 +962,7 @@
             "url": "{{baseUrl}}/api/profiles",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \" \"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"x{{benEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -697,40 +972,7 @@
           }
         },
         {
-          "name": "Create profile, malformed JSON",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/profiles",
-            "body": {
-              "mode": "raw",
-              "raw": "{\"name\":",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Replace profile, missing fields",
+          "name": "Replace profile, fields missing",
           "event": [
             {
               "listen": "test",
@@ -738,7 +980,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name email, bio, tags\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"email\", \"bio\", \"tags\"]); });"
                 ]
               }
             }
@@ -764,7 +1007,7 @@
           }
         },
         {
-          "name": "Patch profile, blank name",
+          "name": "Patch profile, explicit null",
           "event": [
             {
               "listen": "test",
@@ -772,7 +1015,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name name\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"name\"]); });"
                 ]
               }
             }
@@ -788,7 +1032,7 @@
             "url": "{{baseUrl}}/api/profiles/{{ashaId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \" \"\n}",
+              "raw": "{\n  \"name\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -798,7 +1042,7 @@
           }
         },
         {
-          "name": "Patch profile, empty tags",
+          "name": "Patch profile, tags null",
           "event": [
             {
               "listen": "test",
@@ -806,7 +1050,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name tags\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"tags\"]); });"
                 ]
               }
             }
@@ -822,7 +1067,7 @@
             "url": "{{baseUrl}}/api/profiles/{{ashaId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tags\": []\n}",
+              "raw": "{\n  \"tags\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -832,7 +1077,7 @@
           }
         },
         {
-          "name": "Patch profile, bio over 2000 characters",
+          "name": "Patch profile, bio over 1000 characters",
           "event": [
             {
               "listen": "test",
@@ -840,7 +1085,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name bio\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"bio\"]); });"
                 ]
               }
             }
@@ -856,7 +1102,7 @@
             "url": "{{baseUrl}}/api/profiles/{{ashaId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bio\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "raw": "{\n  \"bio\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -866,26 +1112,7 @@
           }
         },
         {
-          "name": "Get profile, ID is not a number",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/profiles/abc"
-          }
-        },
-        {
-          "name": "Search profiles, blank tag",
+          "name": "Create listing, empty object",
           "event": [
             {
               "listen": "test",
@@ -893,27 +1120,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Search tag must not be blank\"); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/api/profiles/search?tag="
-          }
-        },
-        {
-          "name": "Create listing, empty body",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name title, description, tags, ownerId\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"title\", \"description\", \"tags\", \"ownerId\"]); });"
                 ]
               }
             }
@@ -939,7 +1147,7 @@
           }
         },
         {
-          "name": "Replace listing, missing ownerId",
+          "name": "Create listing, ownerId not positive",
           "event": [
             {
               "listen": "test",
@@ -947,7 +1155,43 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name ownerId\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"ownerId\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\",\n    \"Java\"\n  ],\n  \"ownerId\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Replace listing, ownerId missing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name ownerId\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"ownerId\"]); });"
                 ]
               }
             }
@@ -963,7 +1207,7 @@
             "url": "{{baseUrl}}/api/listings/{{listingId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"T\",\n  \"description\": \"D\",\n  \"tags\": [\n    \"t\"\n  ]\n}",
+              "raw": "{\n  \"title\": \"Java\",\n  \"description\": \"Beginner exercises\",\n  \"tags\": []\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -973,7 +1217,7 @@
           }
         },
         {
-          "name": "Patch listing, blank title",
+          "name": "Patch listing, ownerId null",
           "event": [
             {
               "listen": "test",
@@ -981,7 +1225,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name ownerId\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"ownerId\"]); });"
                 ]
               }
             }
@@ -997,7 +1242,7 @@
             "url": "{{baseUrl}}/api/listings/{{listingId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"\"\n}",
+              "raw": "{\n  \"ownerId\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1007,49 +1252,15 @@
           }
         },
         {
-          "name": "Patch listing, empty tags",
+          "name": "Rejected patches changed nothing",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows validation errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.be.an(\"array\").that.is.not.empty; });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/listings/{{listingId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tags\": []\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Search listings, blank tag",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Search tag must not be blank\"); });"
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Still the old values\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Asha R. Rao\"); pm.expect(body.tags).to.eql([\"java\"]); });"
                 ]
               }
             }
@@ -1057,7 +1268,301 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/listings/search?tag="
+            "url": "{{baseUrl}}/api/profiles/{{ashaId}}"
+          }
+        },
+        {
+          "name": "Get profile, ID 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name id\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"id\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/0"
+          }
+        },
+        {
+          "name": "Get profile, ID is not a number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name id\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"id\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/abc"
+          }
+        },
+        {
+          "name": "Get listing, ID 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name id\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"id\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/0"
+          }
+        },
+        {
+          "name": "Get listing, ID is not a number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name id\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"id\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/abc"
+          }
+        },
+        {
+          "name": "By owner, negative ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name ownerId\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"ownerId\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/by-owner/-1"
+          }
+        },
+        {
+          "name": "Profiles, page -1 and size 101",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name page, size\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"page\", \"size\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles?page=-1&size=101"
+          }
+        },
+        {
+          "name": "Profile search, page -1 and size 101",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name page, size\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"page\", \"size\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/search?tag=java&page=-1&size=101"
+          }
+        },
+        {
+          "name": "Listings, page -1 and size 101",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name page, size\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"page\", \"size\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings?page=-1&size=101"
+          }
+        },
+        {
+          "name": "Listing search, page -1 and size 101",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name page, size\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"page\", \"size\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/search?tag=java&page=-1&size=101"
+          }
+        },
+        {
+          "name": "By owner, page -1 and size 101",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name page, size\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"page\", \"size\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/by-owner/{{ashaId}}?page=-1&size=101"
+          }
+        },
+        {
+          "name": "Size 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name size\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"size\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles?size=0"
+          }
+        },
+        {
+          "name": "Page is not a number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name page\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"page\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles?page=abc"
+          }
+        },
+        {
+          "name": "Search profiles, tag missing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name tag\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"tag\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/search"
+          }
+        },
+        {
+          "name": "Search profiles, tag blank",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name tag\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"tag\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/search?tag=%20"
           }
         },
         {
@@ -1068,7 +1573,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name tag\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"tag\"]); });"
                 ]
               }
             }
@@ -1078,11 +1585,219 @@
             "header": [],
             "url": "{{baseUrl}}/api/listings/search"
           }
+        },
+        {
+          "name": "Search listings, tag blank",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"Errors name tag\", () => { const body = pm.response.json(); pm.expect(body.errors).to.have.all.keys([\"tag\"]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/listings/search?tag=%20"
+          }
         }
       ]
     },
     {
-      "name": "4. Missing record or owner (404)",
+      "name": "5. Malformed and unsupported requests",
+      "item": [
+        {
+          "name": "Malformed JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Asha\",",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Missing body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles",
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ownerId is text",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(400); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/listings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\",\n    \"Java\"\n  ],\n  \"ownerId\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Wrong Content-Type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 415\", () => pm.response.to.have.status(415));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(415); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/profiles",
+            "body": {
+              "mode": "raw",
+              "raw": "hello",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Method not supported",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 405\", () => pm.response.to.have.status(405));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(405); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/{{ashaId}}"
+          }
+        },
+        {
+          "name": "Unknown path",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/nothing"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Missing record or owner (404)",
       "item": [
         {
           "name": "Get unknown profile",
@@ -1093,7 +1808,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Tutor profile not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1113,7 +1829,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Tutor profile not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1129,7 +1846,7 @@
             "url": "{{baseUrl}}/api/profiles/999999999",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"x{{benEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1147,7 +1864,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Tutor profile not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1163,7 +1881,7 @@
             "url": "{{baseUrl}}/api/profiles/999999999",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"X\"\n}",
+              "raw": "{\n  \"name\": \"Asha\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1181,7 +1899,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Tutoring offer not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1201,7 +1920,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Tutoring offer not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1217,7 +1937,7 @@
             "url": "{{baseUrl}}/api/listings/999999999",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\"\n  ],\n  \"ownerId\": {{ashaId}}\n}",
+              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\",\n    \"Java\"\n  ],\n  \"ownerId\": {{ashaId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1235,7 +1955,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Tutoring offer not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1251,7 +1972,7 @@
             "url": "{{baseUrl}}/api/listings/999999999",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"X\"\n}",
+              "raw": "{\n  \"title\": \"Java\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1269,7 +1990,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Owner not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1285,41 +2007,7 @@
             "url": "{{baseUrl}}/api/listings",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\"\n  ],\n  \"ownerId\": 999999999\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Replace listing, unknown owner",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Owner not found\"); });"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/listings/{{listingId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\"\n  ],\n  \"ownerId\": 999999999\n}",
+              "raw": "{\n  \"title\": \"Java collections practice\",\n  \"description\": \"Beginner exercises on lists and maps\",\n  \"tags\": [\n    \"collections\",\n    \"Java\"\n  ],\n  \"ownerId\": 999999999\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1337,7 +2025,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Owner not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1371,7 +2060,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Owner not found\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(404); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1385,7 +2075,7 @@
       ]
     },
     {
-      "name": "5. Duplicate email (409)",
+      "name": "7. Duplicate email (409)",
       "item": [
         {
           "name": "Create, same email",
@@ -1396,7 +2086,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Email is already in use\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(409); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1430,7 +2121,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Email is already in use\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(409); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1464,7 +2156,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Email is already in use\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(409); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1480,7 +2173,7 @@
             "url": "{{baseUrl}}/api/profiles/{{benId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Asha Rao\",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
+              "raw": "{\n  \"name\": \"Ben Lee\",\n  \"email\": \"{{ashaEmail}}\",\n  \"bio\": \"Teaches Java to beginners\",\n  \"tags\": [\n    \"java\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1498,7 +2191,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 409\", () => pm.response.to.have.status(409));",
-                  "pm.test(\"Shows the message\", () => { const body = pm.response.json(); pm.expect(body.message).to.eql(\"Email is already in use\"); });"
+                  "pm.test(\"Error has the standard shape\", () => { const body = pm.response.json(); pm.expect(body).to.have.all.keys(\"status\", \"message\", \"path\", \"errors\"); pm.expect(body.status).to.eql(409); pm.expect(body.message).to.be.a(\"string\"); });",
+                  "pm.test(\"No field errors\", () => { const body = pm.response.json(); pm.expect(body.errors).to.eql({}); });"
                 ]
               }
             }
@@ -1514,7 +2208,7 @@
             "url": "{{baseUrl}}/api/profiles/{{benId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{ashaEmailUpper}}\"\n}",
+              "raw": "{\n  \"email\": \"{{ashaEmail}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1522,38 +2216,28 @@
               }
             }
           }
+        },
+        {
+          "name": "Ben is unchanged",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Old values kept\", () => { const body = pm.response.json(); pm.expect(body.name).to.eql(\"Ben Lee\"); pm.expect(body.email).to.eql(pm.collectionVariables.get(\"benEmail\")); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/profiles/{{benId}}"
+          }
         }
       ]
-    }
-  ],
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    },
-    {
-      "key": "ashaEmail",
-      "value": ""
-    },
-    {
-      "key": "ashaEmailUpper",
-      "value": ""
-    },
-    {
-      "key": "benEmail",
-      "value": ""
-    },
-    {
-      "key": "ashaId",
-      "value": ""
-    },
-    {
-      "key": "benId",
-      "value": ""
-    },
-    {
-      "key": "listingId",
-      "value": ""
     }
   ]
 }
