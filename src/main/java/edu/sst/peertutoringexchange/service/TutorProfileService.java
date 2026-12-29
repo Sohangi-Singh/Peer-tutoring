@@ -1,22 +1,23 @@
 package edu.sst.peertutoringexchange.service;
 
 import edu.sst.peertutoringexchange.dto.TutorProfileCreateRequest;
+import edu.sst.peertutoringexchange.dto.TutorProfilePageResponse;
 import edu.sst.peertutoringexchange.dto.TutorProfilePatchRequest;
 import edu.sst.peertutoringexchange.dto.TutorProfileReplaceRequest;
 import edu.sst.peertutoringexchange.dto.TutorProfileResponse;
 import edu.sst.peertutoringexchange.entity.TutorProfile;
+import edu.sst.peertutoringexchange.exception.DuplicateTutorProfileEmailException;
+import edu.sst.peertutoringexchange.exception.TutorProfileNotFoundException;
 import edu.sst.peertutoringexchange.repository.TutorProfileRepository;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class TutorProfileService {
@@ -29,21 +30,18 @@ public class TutorProfileService {
 
     @Transactional
     public TutorProfileResponse create(TutorProfileCreateRequest request) {
-        String email = cleanEmail(request.email());
+        String email = lowercase(request.email());
         // A new tutor has no ID yet, so any existing owner of this email is a conflict.
         checkEmailIsFree(email, null);
 
         TutorProfile profile = new TutorProfile();
-        profile.setName(request.name().trim());
-        profile.setEmail(email);
-        profile.setBio(request.bio().trim());
-        profile.setTags(cleanTags(request.tags()));
+        setDetails(profile, request.name(), email, request.bio(), request.tags());
         return saveProfile(profile);
     }
 
     @Transactional(readOnly = true)
-    public List<TutorProfileResponse> findAll() {
-        return profileRepository.findAll().stream().map(this::toResponse).toList();
+    public TutorProfilePageResponse findAll(int page, int size) {
+        return toPageResponse(profileRepository.findAll(ServiceRules.pageSortedById(page, size)), page);
     }
 
     @Transactional(readOnly = true)
@@ -54,14 +52,11 @@ public class TutorProfileService {
     @Transactional
     public TutorProfileResponse replace(Long id, TutorProfileReplaceRequest request) {
         TutorProfile profile = getProfile(id);
-        String email = cleanEmail(request.email());
+        String email = lowercase(request.email());
         // Check before the setters: Hibernate may write pending changes to the database before a query.
         checkEmailIsFree(email, id);
 
-        profile.setName(request.name().trim());
-        profile.setEmail(email);
-        profile.setBio(request.bio().trim());
-        profile.setTags(cleanTags(request.tags()));
+        setDetails(profile, request.name(), email, request.bio(), request.tags());
         return saveProfile(profile);
     }
 
@@ -69,42 +64,49 @@ public class TutorProfileService {
     public TutorProfileResponse patch(Long id, TutorProfilePatchRequest request) {
         TutorProfile profile = getProfile(id);
 
-        // Email goes first so the conflict check runs before anything is modified.
-        if (request.email() != null) {
-            String email = cleanEmail(request.email());
+        // A null here means the field was left out of the JSON, so the old value stays.
+        // Validation has already rejected explicit nulls, so get() always has a value here.
+        String email = profile.getEmail();
+        if (request.getEmail() != null) {
+            email = lowercase(request.getEmail().get());
             checkEmailIsFree(email, id);
-            profile.setEmail(email);
         }
-        if (request.name() != null) {
-            profile.setName(request.name().trim());
-        }
-        if (request.bio() != null) {
-            profile.setBio(request.bio().trim());
-        }
-        if (request.tags() != null) {
-            profile.setTags(cleanTags(request.tags()));
-        }
+        String name = request.getName() == null ? profile.getName() : request.getName().get();
+        String bio = request.getBio() == null ? profile.getBio() : request.getBio().get();
+        List<String> tags = request.getTags() == null ? List.copyOf(profile.getTags()) : request.getTags().get();
+
+        setDetails(profile, name, email, bio, tags);
         return saveProfile(profile);
     }
 
     @Transactional(readOnly = true)
-    public List<TutorProfileResponse> searchByTag(String tag) {
-        if (tag.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search tag must not be blank");
-        }
-        return profileRepository.findDistinctByTag(tag.trim()).stream().map(this::toResponse).toList();
+    public TutorProfilePageResponse searchByTag(String tag, int page, int size) {
+        ServiceRules.checkSearchTag(tag);
+        return toPageResponse(
+                profileRepository.findDistinctByTag(tag.trim(), ServiceRules.pageSortedById(page, size)), page);
     }
 
     private TutorProfile getProfile(Long id) {
-        return profileRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tutor profile not found"));
+        return profileRepository.findById(id).orElseThrow(() -> new TutorProfileNotFoundException(id));
+    }
+
+    private void setDetails(TutorProfile profile, String name, String email, String bio, List<String> tags) {
+        ServiceRules.checkStorable(name);
+        ServiceRules.checkStorable(bio);
+        tags.forEach(ServiceRules::checkStorable);
+
+        profile.setName(name);
+        profile.setEmail(email);
+        profile.setBio(bio);
+        profile.setTags(new HashSet<>(tags));
     }
 
     private void checkEmailIsFree(String email, Long currentId) {
+        ServiceRules.checkStorable(email);
         Optional<TutorProfile> existing = profileRepository.findByEmailIgnoreCase(email);
         // The same ID means the tutor is keeping their own email, which is allowed.
         if (existing.isPresent() && !existing.get().getId().equals(currentId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already in use");
+            throw new DuplicateTutorProfileEmailException(email);
         }
     }
 
@@ -116,22 +118,14 @@ public class TutorProfileService {
             // Two requests can pass checkEmailIsFree at the same moment; the database stops the second.
             // Email is the only unique column, so a constraint violation here means a duplicate email.
             if (exception.getCause() instanceof ConstraintViolationException) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already in use");
+                throw new DuplicateTutorProfileEmailException(profile.getEmail());
             }
             throw exception;
         }
     }
 
-    private String cleanEmail(String email) {
-        return email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private Set<String> cleanTags(Set<String> tags) {
-        Set<String> cleaned = new HashSet<>();
-        for (String tag : tags) {
-            cleaned.add(tag.trim());
-        }
-        return cleaned;
+    private String lowercase(String email) {
+        return email.toLowerCase(Locale.ROOT);
     }
 
     private TutorProfileResponse toResponse(TutorProfile profile) {
@@ -142,5 +136,17 @@ public class TutorProfileService {
                 profile.getEmail(),
                 profile.getBio(),
                 new HashSet<>(profile.getTags()));
+    }
+
+    private TutorProfilePageResponse toPageResponse(Page<TutorProfile> result, int requestedPage) {
+        return new TutorProfilePageResponse(
+                result.getContent().stream().map(this::toResponse).toList(),
+                requestedPage,
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages(),
+                // With no matches there are no pages, so whatever was asked for counts as both first and last.
+                result.isFirst() || result.getTotalElements() == 0,
+                result.isLast());
     }
 }
